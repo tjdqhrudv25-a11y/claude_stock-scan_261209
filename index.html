@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>스퀴즈·EMA200·슈퍼트렌드 스캐너</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mu:#6b7280;--bd:#e5e7eb;--pn:#f6f7f9;--up:#16a34a;--dn:#dc2626;--ac:#2563eb;--ema:#f59e0b;--cu:#e11d48;--cd:#2563eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--fg:#e5e7eb;--mu:#9ca3af;--bd:#262b33;--pn:#171a21;--up:#4ade80;--dn:#f87171;--ac:#60a5fa;--ema:#fbbf24;--cu:#fb7185;--cd:#60a5fa}}
+:root[data-theme="dark"]{--bg:#0f1115;--fg:#e5e7eb;--mu:#9ca3af;--bd:#262b33;--pn:#171a21;--up:#4ade80;--dn:#f87171;--ac:#60a5fa;--ema:#fbbf24;--cu:#fb7185;--cd:#60a5fa}
+html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{padding:10px 14px;border-bottom:1px solid var(--bd);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{font-size:16px;margin:0}.mu{color:var(--mu);font-size:12px}
+.grp{display:flex;gap:4px;align-items:center}
+button,select,input{font:inherit;color:var(--fg);background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:4px 10px}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}button{cursor:pointer}
+#bn{padding:6px 14px;background:var(--pn);border-bottom:1px solid var(--bd);font-size:12px}
+main{flex:1;display:grid;grid-template-columns:360px 1fr;min-height:0}
+#side{border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0}
+#tools{padding:8px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--bd)}
+#list{overflow:auto;flex:1}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}th{position:sticky;top:0;background:var(--bg);font-size:12px;color:var(--mu)}
+tr.r{cursor:pointer}tr.r:hover,tr.s{background:var(--pn)}
+.tg{font-size:11px;padding:1px 6px;border-radius:9px;color:#fff}.B{background:var(--up)}.S,.L{background:var(--dn)}.T{background:var(--ac)}
+#cw{display:flex;flex-direction:column;min-width:0;min-height:0;padding:8px;gap:6px}
+#chips{display:flex;flex-wrap:wrap;gap:6px}.ch{font-size:12px;padding:2px 8px;border-radius:9px;border:1px solid var(--bd);background:var(--pn)}.ch.ok{border-color:var(--up);color:var(--up)}.ch.no{border-color:var(--dn);color:var(--dn)}
+#cvw{flex:1;min-height:320px;position:relative}canvas{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:280px 1fr}#side{border-right:0;border-bottom:1px solid var(--bd)}}
+</style></head><body>
+<header><h1>스퀴즈 + EMA200 + 슈퍼트렌드 스캐너</h1>
+<div class="grp"><span class="mu">N(스퀴즈 해제 유효 봉수)</span><span id="nb"></span></div>
+<div class="grp"><span class="mu">신호 기간</span><select id="kk"><option value="1">오늘(1봉)</option><option value="3" selected>최근 3봉</option><option value="5">최근 5봉</option><option value="10">최근 10봉</option></select></div>
+<div class="grp"><label class="mu">수동 파일 <input type="file" id="f" accept=".json,.gz"></label></div></header>
+<div id="bn"></div>
+<main><div id="side"><div id="tools"><div class="grp"><button id="tb" class="on">매수 신호</button><button id="ts">매도 신호</button><select id="mk"><option value="all">S&amp;P500 + 나스닥GS</option><option value="S">S&amp;P500</option><option value="N">나스닥 글로벌 셀렉트</option></select></div><input id="q" placeholder="티커 검색"><div class="mu" id="cnt"></div></div><div id="list"></div></div>
+<div id="cw"><div class="grp" style="justify-content:space-between"><b id="ti">-</b><select id="vw"><option value="120">120봉</option><option value="250" selected>250봉</option><option value="400">400봉</option></select></div><div id="chips"></div><div id="cvw"><canvas id="cv"></canvas></div><div class="mu" id="hv">차트 위에 마우스를 올리면 값이 표시됩니다.</div></div></main>
+<script>
+const $=s=>document.querySelector(s);let D=null,R={},N=5,tab='B',sel=null,hv=-1,demo=true;
+const nb=$('#nb');[3,4,5].forEach(v=>{const b=document.createElement('button');b.textContent=v;b.dataset.v=v;b.onclick=()=>{N=v;upd();refresh()};nb.append(b)});
+function upd(){[...nb.children].forEach(b=>b.classList.toggle('on',+b.dataset.v===N))}upd();
+// ── 지표 ──
+const sma=(a,n)=>{const o=new Float64Array(a.length).fill(NaN);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o};
+const rma=(a,n)=>{const o=new Float64Array(a.length).fill(NaN);let s=0;for(let i=0;i<a.length;i++){if(i<n){s+=a[i];if(i==n-1)o[i]=s/n}else o[i]=(o[i-1]*(n-1)+a[i])/n}return o};
+function ind(o,h,l,c){const n=c.length,tr=new Float64Array(n);tr[0]=h[0]-l[0];
+for(let i=1;i<n;i++)tr[i]=Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1]));
+const k=2/201,ema=new Float64Array(n).fill(NaN);let e=0;for(let i=0;i<n;i++){if(i<200)e+=c[i];if(i==199){e/=200;ema[i]=e}else if(i>199){e=c[i]*k+e*(1-k);ema[i]=e}}
+const a10=rma(tr,10),atr=rma(tr,14),dir=new Int8Array(n).fill(1),st=new Float64Array(n).fill(NaN);let pu=NaN,pl=NaN,pd=1;
+for(let i=0;i<n;i++){if(isNaN(a10[i]))continue;const m=(h[i]+l[i])/2;let u=m+3*a10[i],lo=m-3*a10[i],d=1;
+if(!isNaN(pu)){lo=(lo>pl||c[i-1]<pl)?lo:pl;u=(u<pu||c[i-1]>pu)?u:pu;d=pd==1?(c[i]>u?-1:1):(c[i]<lo?1:-1)}
+dir[i]=d;st[i]=d==-1?lo:u;pu=u;pl=lo;pd=d}
+const m20=sma(c,20),t20=sma(tr,20),sd=new Float64Array(n).fill(NaN),on=new Uint8Array(n),sr=new Float64Array(n).fill(NaN);
+for(let i=19;i<n;i++){let v=0,hh=-1e18,ll=1e18;for(let j=i-19;j<=i;j++){v+=(c[j]-m20[i])**2;hh=Math.max(hh,h[j]);ll=Math.min(ll,l[j])}
+const dv=2*Math.sqrt(v/20);on[i]=(m20[i]-dv>m20[i]-t20[i]*1.5&&m20[i]+dv<m20[i]+t20[i]*1.5)?1:0;sr[i]=c[i]-((hh+ll)/2+m20[i])/2}
+const mom=new Float64Array(n).fill(NaN);
+for(let i=38;i<n;i++){let sy=0,sxy=0;for(let j=0;j<20;j++){const y=sr[i-19+j];sy+=y;sxy+=j*y}const b=(20*sxy-190*sy)/(20*2470-190*190);mom[i]=(sy-b*190)/20+b*19}
+const bs=new Int16Array(n).fill(9999);for(let i=1;i<n;i++)bs[i]=(!on[i]&&on[i-1])?0:Math.min(9999,bs[i-1]+1);
+return{o,h,l,c,ema,dir,st,mom,on,atr,bs}}
+function sim(r,N){const n=r.c.length,ev=[];let pos=false,sl=0,tp=0,pb=false;
+for(let i=1;i<n;i++){const bc=r.c[i]>r.ema[i]&&r.dir[i]<0&&r.bs[i]<=N&&r.mom[i]>0&&r.mom[i]>r.mom[i-1],buy=bc&&!pb;pb=bc;
+const sell=(r.dir[i]>0&&r.dir[i-1]<0)||(r.mom[i-1]>=0&&r.mom[i]<0);
+if(pos){if(r.l[i]<=sl){ev.push({i,t:'L'});pos=false}else if(r.h[i]>=tp){ev.push({i,t:'T'});pos=false}else if(sell){ev.push({i,t:'S'});pos=false}}
+if(!pos&&buy){pos=true;sl=r.c[i]-2*r.atr[i];tp=r.c[i]+4*r.atr[i];ev.push({i,t:'B'})}}
+return{ev,pos}}
+// ── 데이터 ──
+function rng(s){return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
+function mkDemo(){const rd=rng(7),L=420,dates=[],d=new Date();while(dates.length<L){d.setDate(d.getDate()-1);if(d.getDay()%6)dates.unshift(d.toISOString().slice(0,10))}
+const T={};for(let k=1;k<=80;k++){let p=50+rd()*150,dr=0,o=[],h=[],l=[],c=[];for(let i=0;i<L;i++){if(i%60==0)dr=(rd()-.45)*.006;const v=.012+rd()*.012,r=dr+(rd()-.5)*v*2,q=p*(1+r),hi=Math.max(p,q)*(1+rd()*v*.5),lo=Math.min(p,q)*(1-rd()*v*.5);o.push(+p.toFixed(2));h.push(+hi.toFixed(2));l.push(+lo.toFixed(2));c.push(+q.toFixed(2));p=q}
+T['SIM'+String(k).padStart(3,'0')]={n:'가상 종목 '+k,m:['S','N','SN'][k%3],o,h,l,c}}return{dates,tickers:T}}
+function setData(j,isDemo){D=j;demo=isDemo;R={};const ks=Object.keys(j.tickers);let i=0;
+(function step(){const e=Math.min(i+150,ks.length);for(;i<e;i++){const t=j.tickers[ks[i]];if(t.c.length>=260)R[ks[i]]=ind(t.o,t.h,t.l,t.c)}
+$('#bn').textContent='지표 계산 중… '+i+' / '+ks.length;if(i<ks.length)setTimeout(step);else{sel=null;refresh()}})()}
+$('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;let t;if(f.name.endsWith('.gz'))t=await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text();else t=await f.text();setData(JSON.parse(t),false)};
+// ── 목록 ──
+let rows=[];
+function refresh(){const K=+$('#kk').value,mk=$('#mk').value,q=$('#q').value.trim().toUpperCase();rows=[];let hold=0;
+for(const s in R){const m=D.tickers[s].m;if(mk!='all'&&!m.includes(mk))continue;if(q&&!s.includes(q))continue;const r=R[s],n=r.c.length,x=sim(r,N);if(x.pos)hold++;
+const ev=x.ev.filter(e=>n-1-e.i<K&&(tab=='B'?e.t=='B':e.t!='B')).pop();if(ev)rows.push({s,ev,m,c:r.c[n-1],ago:n-1-ev.i})}
+rows.sort((a,b)=>a.ago-b.ago||a.s.localeCompare(b.s));
+$('#bn').textContent=(demo?'⚠ 데모 모드: 가상 데이터입니다(실제 종목 아님). ':'기준일 '+D.dates[D.dates.length-1]+(D.updated?' · 갱신 '+D.updated:'')+' · ')+Object.keys(R).length+'종목 스캔 · N='+N+' · 현재 보유 상태(시뮬레이션) '+hold+'종목';
+$('#cnt').textContent=(tab=='B'?'매수':'매도')+' 신호 '+rows.length+'종목';
+const nm={B:'BUY',S:'SELL',L:'손절',T:'익절'};
+$('#list').innerHTML='<table><tr><th>티커</th><th>시장</th><th>종가</th><th>신호</th></tr>'+rows.slice(0,400).map(r=>`<tr class="r${r.s==sel?' s':''}" data-s="${r.s}"><td><b>${r.s}</b></td><td class="mu">${r.m=='SN'?'S&amp;P·NGS':r.m=='S'?'S&amp;P':'NGS'}</td><td>${r.c.toFixed(2)}</td><td><span class="tg ${r.ev.t}">${nm[r.ev.t]}</span> <span class="mu">${r.ago?r.ago+'봉 전':'오늘'}</span></td></tr>`).join('')+'</table>';
+if(!sel||!R[sel])sel=rows[0]?rows[0].s:Object.keys(R)[0];info();draw()}
+$('#list').onclick=e=>{const t=e.target.closest('tr.r');if(t){sel=t.dataset.s;document.querySelectorAll('tr.r').forEach(x=>x.classList.toggle('s',x==t));info();draw()}};
+$('#tb').onclick=()=>{tab='B';$('#tb').classList.add('on');$('#ts').classList.remove('on');refresh()};
+$('#ts').onclick=()=>{tab='S';$('#ts').classList.add('on');$('#tb').classList.remove('on');refresh()};
+['kk','mk'].forEach(i=>$('#'+i).onchange=refresh);$('#q').oninput=refresh;$('#vw').onchange=draw;
+function info(){const r=R[sel];if(!r)return;const n=r.c.length,i=n-1,t=D.tickers[sel];$('#ti').textContent=sel+' · '+t.n;
+const up=r.c[i]>r.ema[i],st=r.dir[i]<0,mu=r.mom[i]>0&&r.mom[i]>r.mom[i-1],rel=r.bs[i]<=N,sq=r.on[i];
+const C=(ok,tx)=>`<span class="ch ${ok?'ok':'no'}">${ok?'✔':'✖'} ${tx}</span>`;
+$('#chips').innerHTML=C(up,'종가 > EMA200 ('+r.ema[i].toFixed(2)+')')+C(st,'슈퍼트렌드 '+(st?'상승':'하락'))+C(rel,'스퀴즈 해제 '+(r.bs[i]>=9999?'없음':r.bs[i]+'봉 전')+' (N='+N+')')+C(mu,'모멘텀 '+r.mom[i].toFixed(2)+(mu?' (0 위·상승)':''))+`<span class="ch">스퀴즈 ${sq?'ON(압축 중)':'OFF'}</span>`}
+// ── 차트 ──
+function draw(){const cv=$('#cv'),x=cv.getContext('2d'),r=R[sel],dp=devicePixelRatio||1,w=cv.clientWidth,H=cv.clientHeight;cv.width=w*dp;cv.height=H*dp;x.setTransform(dp,0,0,dp,0,0);x.clearRect(0,0,w,H);if(!r||w<50)return;
+const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim(),n=r.c.length,V=Math.min(+$('#vw').value,n),s=n-V,pw=w-52,ph=Math.floor(H*.64),mt=ph+14,mh=H-mt-4,bw=pw/V;
+let lo=1e18,hi=-1e18;for(let i=s;i<n;i++){lo=Math.min(lo,r.l[i]);hi=Math.max(hi,r.h[i])}const pd=(hi-lo)*.08;lo-=pd;hi+=pd;
+const X=i=>(i-s+.5)*bw,Y=v=>ph*(1-(v-lo)/(hi-lo));x.font='11px system-ui';x.textBaseline='middle';
+x.strokeStyle=g('--bd');x.fillStyle=g('--mu');for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);x.beginPath();x.moveTo(0,y);x.lineTo(pw,y);x.stroke();x.fillText(v.toFixed(2),pw+4,y)}
+x.save();x.beginPath();x.rect(0,0,pw,ph);x.clip();
+for(let i=s;i<n;i++){const u=r.c[i]>=r.o[i];x.strokeStyle=x.fillStyle=g(u?'--cu':'--cd');x.beginPath();x.moveTo(X(i),Y(r.h[i]));x.lineTo(X(i),Y(r.l[i]));x.stroke();x.fillRect(X(i)-bw*.35,Math.min(Y(r.o[i]),Y(r.c[i])),bw*.7,Math.max(1,Math.abs(Y(r.o[i])-Y(r.c[i]))))}
+x.lineWidth=1.6;x.strokeStyle=g('--ema');x.beginPath();let f=1;for(let i=s;i<n;i++){if(isNaN(r.ema[i]))continue;f?x.moveTo(X(i),Y(r.ema[i])):x.lineTo(X(i),Y(r.ema[i]));f=0}x.stroke();
+for(let i=s+1;i<n;i++){if(isNaN(r.st[i])||isNaN(r.st[i-1])||r.dir[i]!=r.dir[i-1])continue;x.strokeStyle=g(r.dir[i]<0?'--up':'--dn');x.beginPath();x.moveTo(X(i-1),Y(r.st[i-1]));x.lineTo(X(i),Y(r.st[i]));x.stroke()}
+const tag=(t,cx,cy,col)=>{const wd=x.measureText(t).width+10;x.fillStyle=col;x.beginPath();x.roundRect(cx-wd/2,cy-8,wd,16,4);x.fill();x.fillStyle='#fff';x.textAlign='center';x.fillText(t,cx,cy);x.textAlign='left'};
+const nm={B:'Buy',S:'Sell',L:'SL',T:'TP'};for(const e of sim(r,N).ev){if(e.i<s)continue;e.t=='B'?tag(nm.B,X(e.i),Y(r.l[e.i])+16,g('--up')):tag(nm[e.t],X(e.i),Y(r.h[e.i])-16,e.t=='T'?g('--ac'):g('--dn'))}
+x.restore();
+let mx=0;for(let i=s;i<n;i++)if(!isNaN(r.mom[i]))mx=Math.max(mx,Math.abs(r.mom[i]));mx=mx||1;const z=mt+mh/2,MY=v=>z-v/mx*(mh/2-6);
+x.fillStyle=g('--mu');x.fillText('SQZMOM',4,mt+6);
+for(let i=s;i<n;i++){const m=r.mom[i];if(isNaN(m))continue;const pv=r.mom[i-1],up=m>pv;x.fillStyle=m>=0?(up?'#22e55a':'#15803d'):(up?'#b91c1c':'#ff3b3b');x.fillRect(X(i)-bw*.4,Math.min(z,MY(m)),bw*.8,Math.abs(MY(m)-z))}
+for(let i=s;i<n;i++){x.fillStyle=r.on[i]?'#7c3aed':'#f9a8d4';x.beginPath();x.arc(X(i),z,Math.max(1.2,bw*.25),0,7);x.fill()}
+if(hv>=s&&hv<n){x.strokeStyle=g('--mu');x.setLineDash([3,3]);x.beginPath();x.moveTo(X(hv),0);x.lineTo(X(hv),H);x.stroke();x.setLineDash([])}}
+$('#cv').onmousemove=e=>{const r=R[sel];if(!r)return;const n=r.c.length,V=Math.min(+$('#vw').value,n),s=n-V,bw=($('#cv').clientWidth-52)/V,i=s+Math.floor(e.offsetX/bw);if(i<s||i>=n)return;hv=i;const dt=D.dates[D.dates.length-n+i];
+$('#hv').textContent=`${dt}  시 ${r.o[i]}  고 ${r.h[i]}  저 ${r.l[i]}  종 ${r.c[i]}  EMA200 ${isNaN(r.ema[i])?'-':r.ema[i].toFixed(2)}  ST ${r.dir[i]<0?'상승':'하락'}  MOM ${isNaN(r.mom[i])?'-':r.mom[i].toFixed(2)}  스퀴즈 ${r.on[i]?'ON':'OFF'}`;draw()};
+$('#cv').onmouseleave=()=>{hv=-1;draw()};new ResizeObserver(draw).observe($('#cvw'));
+async function ld(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw Error(u+' ('+r.status+')');const b=new Uint8Array(await r.arrayBuffer());const t=(b[0]==31&&b[1]==139)?await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(b);return JSON.parse(t)}
+(async()=>{$('#bn').textContent='최신 데이터를 불러오는 중…';
+try{const[a,b]=await Promise.all([ld('data/sp500.json.gz'),ld('data/nasdaq_gs.json.gz')]),T={};
+for(const t in a.tickers)T[t]={...a.tickers[t],m:'S'};
+for(const t in b.tickers)T[t]=T[t]?{...T[t],m:'SN'}:{...b.tickers[t],m:'N'};
+setData({dates:a.dates.length>=b.dates.length?a.dates:b.dates,tickers:T,updated:b.updated||a.updated},false)}
+catch(e){$('#bn').textContent='데이터를 불러오지 못했습니다: '+e.message+' — 설정 직후라면 GitHub Actions 첫 실행이 끝날 때까지 기다리세요. 파일(file://)로 연 경우에는 "수동 파일"로 불러올 수 있습니다.'}})();
+</script></body></html>
