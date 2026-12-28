@@ -24,7 +24,7 @@ jobs:
       - run: python fetch_data.py
       - run: |
           mkdir _site
-          cp index.html _site/
+          cp *.html _site/
           cp -r data _site/data
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
