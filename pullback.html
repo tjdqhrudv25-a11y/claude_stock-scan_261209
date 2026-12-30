@@ -81,21 +81,21 @@ function info(){const r=R[sel];if(!r)return;const n=r.c.length,i=n-1,P=+$('#pp')
  const x=run(r,P,+$('#rr').value||3,$('#md').value),C=(o,t)=>`<span class="ch ${o?'ok':'no'}">${o?'✔':'✖'} ${t}</span>`;
  $('#chips').innerHTML=C(al,'정배열 (5>25>75)')+C(up,'종가 5일선 위 양봉')+C(k>=1&&k<=P,'직전 눌림 '+k+'봉 (1~'+P+')')+C(ok,'눌림 중 75일선 아래 마감 없음')+(x.pos?`<span class="ch ok">보유 중(시뮬) 손절 ${x.pos.sl.toFixed(2)} · 목표 ${x.pos.tp.toFixed(2)}</span>`:'')}
 function draw(){const cv=$('#cv'),x=cv.getContext('2d'),r=R[sel],dp=devicePixelRatio||1,w=cv.clientWidth,H=cv.clientHeight;cv.width=w*dp;cv.height=H*dp;x.setTransform(dp,0,0,dp,0,0);x.clearRect(0,0,w,H);if(!r||w<50)return;
- const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim(),n=r.c.length,V=Math.min(+$('#vw').value,n),s=n-V,pw=w-52,ph=H-6,bw=pw/V;
- let lo=1e18,hi=-1e18;for(let i=s;i<n;i++){lo=Math.min(lo,r.l[i]);hi=Math.max(hi,r.h[i])}const pd=(hi-lo)*.08;lo-=pd;hi+=pd;
+ const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim(),n=r.c.length,V=Math.min(+$('#vw').value,n),s=n-V,pw=w-52,ph=H-6,EX=14,bw=pw/(V+EX),tr=run(r,+$('#pp').value,+$('#rr').value||3,$('#md').value).tr;
+ let lo=1e18,hi=-1e18;for(let i=s;i<n;i++){lo=Math.min(lo,r.l[i]);hi=Math.max(hi,r.h[i])}for(const t of tr)if(t.j<0&&t.i>=s){lo=Math.min(lo,t.sl);hi=Math.max(hi,t.tp)}const pd=(hi-lo)*.08;lo-=pd;hi+=pd;
  const X=i=>(i-s+.5)*bw,Y=v=>ph*(1-(v-lo)/(hi-lo));x.font='11px system-ui';x.textBaseline='middle';
  x.strokeStyle=g('--bd');x.fillStyle=g('--mu');for(let k=0;k<=5;k++){const v=lo+(hi-lo)*k/5,y=Y(v);x.beginPath();x.moveTo(0,y);x.lineTo(pw,y);x.stroke();x.fillText(v.toFixed(2),pw+4,y)}
  x.save();x.beginPath();x.rect(0,0,pw,ph);x.clip();
  for(let i=s;i<n;i++){const u=r.c[i]>=r.o[i];x.strokeStyle=x.fillStyle=g(u?'--cu':'--cd');x.beginPath();x.moveTo(X(i),Y(r.h[i]));x.lineTo(X(i),Y(r.l[i]));x.stroke();x.fillRect(X(i)-bw*.35,Math.min(Y(r.o[i]),Y(r.c[i])),bw*.7,Math.max(1,Math.abs(Y(r.o[i])-Y(r.c[i]))))}
  x.lineWidth=1.5;[['m75','--m75'],['m25','--m25'],['m5','--m5']].forEach(([k,c])=>{x.strokeStyle=g(c);x.beginPath();let f=1;for(let i=s;i<n;i++){if(isNaN(r[k][i]))continue;f?x.moveTo(X(i),Y(r[k][i])):x.lineTo(X(i),Y(r[k][i]));f=0}x.stroke()});
- const tr=run(r,+$('#pp').value,+$('#rr').value||3,$('#md').value).tr;x.lineWidth=1;x.setLineDash([4,3]);
- for(const t of tr){const e=t.j<0?n-1:t.j;if(e<s)continue;const a=X(Math.max(t.i,s)),b=X(e);x.strokeStyle=g('--dn');x.beginPath();x.moveTo(a,Y(t.sl));x.lineTo(b,Y(t.sl));x.stroke();x.strokeStyle=g('--ac');x.beginPath();x.moveTo(a,Y(t.tp));x.lineTo(b,Y(t.tp));x.stroke()}
+ x.lineWidth=1;x.setLineDash([4,3]);
+ for(const t of tr){const e=t.j<0?n-1:t.j;if(e<s)continue;const a=X(Math.max(t.i,s)),b=t.j<0?pw:X(e);x.strokeStyle=g('--dn');x.beginPath();x.moveTo(a,Y(t.sl));x.lineTo(b,Y(t.sl));x.stroke();x.strokeStyle=g('--ac');x.beginPath();x.moveTo(a,Y(t.tp));x.lineTo(b,Y(t.tp));x.stroke();if(t.j<0){x.setLineDash([]);x.textAlign='right';x.fillStyle=g('--dn');x.fillText('손절 '+t.sl.toFixed(2),pw-4,Y(t.sl)-8);x.fillStyle=g('--ac');x.fillText('목표 '+t.tp.toFixed(2),pw-4,Y(t.tp)-8);x.textAlign='left';x.setLineDash([4,3])}}
  x.setLineDash([]);
  const tag=(t,cx,cy,col)=>{const wd=x.measureText(t).width+10;x.fillStyle=col;x.beginPath();x.roundRect(cx-wd/2,cy-8,wd,16,4);x.fill();x.fillStyle='#fff';x.textAlign='center';x.fillText(t,cx,cy);x.textAlign='left'};
  for(const t of tr){if(t.i>=s)tag('Buy',X(t.i),Y(r.l[t.i])+16,g('--up'));if(t.j>=s)tag(NM[t.x],X(t.j),Y(r.h[t.j])-16,t.x=='T'?g('--ac'):g('--dn'))}
  x.restore();
  if(hv>=s&&hv<n){x.strokeStyle=g('--mu');x.setLineDash([3,3]);x.beginPath();x.moveTo(X(hv),0);x.lineTo(X(hv),H);x.stroke();x.setLineDash([])}}
-$('#cv').onmousemove=e=>{const r=R[sel];if(!r)return;const n=r.c.length,V=Math.min(+$('#vw').value,n),s=n-V,bw=($('#cv').clientWidth-52)/V,i=s+Math.floor(e.offsetX/bw);if(i<s||i>=n)return;hv=i;const f=v=>isNaN(v)?'-':v.toFixed(2);
+$('#cv').onmousemove=e=>{const r=R[sel];if(!r)return;const n=r.c.length,V=Math.min(+$('#vw').value,n),s=n-V,bw=($('#cv').clientWidth-52)/(V+14),i=s+Math.floor(e.offsetX/bw);if(i<s||i>=n)return;hv=i;const f=v=>isNaN(v)?'-':v.toFixed(2);
  $('#hv').textContent=`${D.dates[D.dates.length-n+i]}  시 ${r.o[i]}  고 ${r.h[i]}  저 ${r.l[i]}  종 ${r.c[i]}  MA5 ${f(r.m5[i])}  MA25 ${f(r.m25[i])}  MA75 ${f(r.m75[i])}`;draw()};
 $('#cv').onmouseleave=()=>{hv=-1;draw()};new ResizeObserver(draw).observe($('#cvw'));
 </script></body></html>
